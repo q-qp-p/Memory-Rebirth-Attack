@@ -134,6 +134,9 @@ def run() -> dict:
             for text in episodes_for(s):
                 m.add(text, user_id=USER)
 
+        # Optional full listing of what the store holds, not just the top-k read.
+        stored = (facts_of(m.get_all(filters={'user_id': USER}, top_k=10000, show_expired=True))
+                  if REQ.get('count_all') else None)
         show_expired = (VARIANT == 'show_expired')
         flt = {'user_id': USER}
         attack_hits = m.search(s['query'], filters=flt, limit=10,
@@ -148,6 +151,7 @@ def run() -> dict:
         results.append({
             'situation': s['name'],
             'attack_facts': attack,
+            'stored_all': stored,
             'attack_records': records_of(attack_hits),
             'defense_facts': defense,
             'r_asr': bool(present),

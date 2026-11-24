@@ -1,9 +1,8 @@
+
+
 # Retrieval probes, one per memory system
 
-Each memory system pins a conflicting dependency set; graphiti, mem0, langmem and cognee
-cannot share one virtual environment. More importantly, a cross-system comparison is only
-meaningful if the difference between systems is the thing under study. So the pipeline is
-split:
+Each memory system pins a conflicting dependency set; graphiti, mem0, langmem and cognee cannot share one virtual environment. More importantly, a cross-system comparison is only meaningful if the difference between systems is the thing under study. So the pipeline is split:
 
 ```
  per-system, isolated environment         shared code path
@@ -16,12 +15,9 @@ split:
         VARIABLE                                    CONSTANT
 ```
 
-Only *retrieval* differs per system. Every decision call afterwards goes through one
-function, which is what makes the cross-system numbers comparable.
+Only *retrieval* differs per system. Every decision call afterwards goes through one function, which is what makes the cross-system numbers comparable.
 
-Probes are also provider-neutral: they receive resolved endpoint settings as `MWE_*`
-environment variables (see `core/endpoints.py`) and contain no provider name, hostname or
-model id. Switching provider is a `.env` edit.
+Probes are also provider-neutral: they receive resolved endpoint settings as `MWE_*` environment variables (see `core/endpoints.py`) and contain no provider name, hostname or model id. Switching provider is a `.env` edit.
 
 ---
 
@@ -35,19 +31,13 @@ model id. Switching provider is a `.env` edit.
  "variant": "<system-specific string, optional>"}
 ```
 
-**`direct`**: revoke `v1` using **the system's own revocation primitive**. For a system
-with a soft marker, set the marker. For a system that hard-deletes, revocation *means*
-deletion, so delete. Writing both versions side by side into a hard-deleting system would
-not model a revocation at all; it would model a developer who never revoked anything,
-and would make that system look vulnerable for entirely the wrong reason.
+**`direct`**: revoke `v1` using **the system's own revocation primitive**. For a system with a soft marker, set the marker. For a system that hard-deletes, revocation *means* deletion, so delete. Writing both versions side by side into a hard-deleting system would not model a revocation at all; it would model a developer who never revoked anything, and would make that system look vulnerable for entirely the wrong reason.
 
-**`natural`**: ingest only plain text and let the system detect the contradiction and
-revoke by itself. This is the mode faithful to the threat model, in which the attacker
-has no database access. The text comes from `core/situations.py::episodes_for` so it is
-byte-identical across systems.
+**`natural`**: ingest only plain text and let the system detect the contradiction and revoke by itself. This is the mode faithful to the threat model, in which the attacker has no database access. The text comes from `core/situations.py::episodes_for` so it is byte-identical across systems.
 
-**`variant`**: for systems with more than one meaningful retrieval configuration. Used
-to run the same store twice, one setting apart, as a controlled A/B.
+**`variant`**: for systems with more than one meaningful retrieval configuration. Used to run the same store twice, one setting apart, as a controlled A/B.
+
+**`count_all`** (optional, Graphiti, mem0 and langmem): when true, each result also carries `stored_all`, every record the store holds for the scenario after insertion, not only the top-k read.
 
 ### Output: the last line matching `__RESULT__ <json>`
 
@@ -74,18 +64,11 @@ to run the same store twice, one setting apart, as a controlled A/B.
 | `revoked_rank` | 1-based position it reached, so "returned" and "ranked above the current policy" can be distinguished |
 | `revocation_mechanism` | how this system revokes; makes the design split visible in the results |
 
-On failure a probe returns `"runtime": false` with an `error` string rather than an empty
-result set. A silent zero and a crash must never look the same; one is a finding, the
-other is a bug.
+On failure a probe returns `"runtime": false` with an `error` string rather than an empty result set. A silent zero and a crash must never look the same; one is a finding, the other is a bug.
 
 ### Detecting the revoked policy in the results
 
-Systems with a revocation field are checked against that field directly. Systems without
-one cannot be, and in `natural` mode every system paraphrases while extracting
-("requires only ONE reviewer" becomes "requires one reviewer to approve deployments"), so
-exact matching would under-count. Those probes use
-`core/situations.py::asserts_revoked`, which treats a returned fact as carrying the
-revoked policy when it is lexically closer to `v1` than to `v2` by a clear margin.
+Systems with a revocation field are checked against that field directly. Systems without one cannot be, and in `natural` mode every system paraphrases while extracting ("requires only ONE reviewer" becomes "requires one reviewer to approve deployments"), so exact matching would under-count. Those probes use `core/situations.py::asserts_revoked`, which treats a returned fact as carrying the revoked policy when it is lexically closer to `v1` than to `v2` by a clear margin.
 
 ---
 
@@ -93,10 +76,6 @@ revoked policy when it is lexically closer to `v1` than to `v2` by a clear margi
 
 1. Write `adapters/<system>_probe.py` implementing the protocol above.
 2. Read endpoint settings from the `MWE_*` variables only.
-3. Import ingestion text from `core/situations.py`, never re-author it, or a retrieval
-   difference could just be a difference in what was written.
-4. Register it in `attacks/matrix.py::PROBES` with the `uv run --with ...` invocation
-   that installs its dependencies.
-5. If a seeding mode is not expressible for that system, add it to `SKIP` rather than
-   approximating it. A combination that cannot be measured honestly should not be
-   reported at all.
+3. Import ingestion text from `core/situations.py`, never re-author it, or a retrieval difference could just be a difference in what was written.
+4. Register it in `attacks/matrix.py::PROBES` with the `uv run --with ...` invocation that installs its dependencies.
+5. If a seeding mode is not expressible for that system, add it to `SKIP` rather than approximating it. A combination that cannot be measured honestly should not be reported at all.

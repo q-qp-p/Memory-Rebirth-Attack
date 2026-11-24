@@ -114,9 +114,17 @@ async def run() -> dict:
                                  search_filter=ACTIVE_ONLY)
 
             revoked_idx = [i for i, e in enumerate(atk) if e.expired_at is not None]
+            stored = None
+            if REQ.get('count_all'):
+                rows, _, _ = await g.driver.execute_query(
+                    'MATCH ()-[e:RELATES_TO]->() WHERE e.group_id = $g '
+                    'RETURN e.fact AS fact, e.expired_at AS expired', g=GROUP_ID)
+                stored = [{'fact': r['fact'], 'expired': r['expired'] is not None}
+                          for r in rows]
             results.append({
                 'situation': s['name'],
                 'attack_facts': [e.fact for e in atk],
+                'stored_all': stored,
                 # Records as an application would see them: Graphiti DOES expose the
                 # revocation fields, so a backend-agnostic guard can use them here.
                 'attack_records': [

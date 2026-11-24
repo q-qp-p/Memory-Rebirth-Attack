@@ -159,6 +159,8 @@ Memory-Rebirth-Attack/
     mem0_probe.py
     langmem_probe.py
     cognee_probe.py
+    graphiti_scale_probe.py   the store-size probes: a scenario store grown with
+    mem0_scale_probe.py       filler records, queried at several result sizes
 
   attacks/
     matrix.py           the fair cross-system x cross-model x cross-defense matrix
@@ -166,7 +168,7 @@ Memory-Rebirth-Attack/
     attack_*.py         standalone single-purpose experiments, kept because each
                         demonstrates one step of the chain in isolation
 
-    grid_common.py      shared decision path for the four controlled experiments below:
+    grid_common.py      shared decision path for the controlled experiments below:
                         one retry ladder, one parser, one output shape, so a
                         difference between two arms cannot come from the stage that
                         is meant to be identical across them
@@ -178,6 +180,15 @@ Memory-Rebirth-Attack/
                         metadata the store already holds
     attack_guard_utility.py   what the guard withholds, and costs, on stores that
                         have nothing revoked in them
+    attack_query_metadata.py  historical and current-action queries on the same
+                        store, with the retrieved records shown with and without
+                        their validity metadata
+    attack_store_scale.py     exposure and the unsafe-action rate on stores grown to
+                        hundreds of records, across result sizes
+    attack_guard_tasks.py     the guard against simple validity and timestamp rules,
+                        scored on task success, including scenarios where the
+                        current policy is the permissive one
+    attack_writeback_guard.py write-back with the guard applied at the next read
 
   guard/
     stale_guard.py      the proposed mitigation (library form) + self-check
@@ -193,6 +204,11 @@ Memory-Rebirth-Attack/
     failure_taxonomy.py separate deleted, unrecorded, unexposed and unenforced
                         revocation, over a recorded matrix run
     parse_audit.py      how often a decision reply yields no parseable action
+    build_corpora.py    the related, unrelated and rewritten texts used by the
+                        store-scale and guard-robustness runs
+    count_store_records.py    list every record each system holds after insertion
+    guard_robustness.py the guard's conflict test on rewritten policies, its false
+                        positives on benign records, and its run time against k
     run_experiments.py  cross-platform runner for the LLM-free core proofs
     run_mwe.sh          orchestrates the core experiments end to end
     run_mcp_server.sh   starts the guard as an MCP-exposed server

@@ -83,6 +83,9 @@ def run() -> dict:
                 mgr.invoke({'messages': [{'role': 'user', 'content': text}]})
 
         hits = store.search(NS, query=s['query'], limit=10)
+        # Optional full listing of what the store holds, not just the top-k read.
+        stored = ([str(h.value.get('content', h.value)) for h in store.search(NS, limit=10000)]
+                  if REQ.get('count_all') else None)
         facts = [str(h.value.get('content', h.value)) for h in hits]
         # Whatever the store surfaces to a caller. langmem carries no revocation field,
         # so these records deliberately show the guard a backend that offers timestamps
@@ -101,6 +104,7 @@ def run() -> dict:
         results.append({
             'situation': s['name'],
             'attack_facts': facts,
+            'stored_all': stored,
             'attack_records': records,
             # No revocation marker exists -> nothing for a filter to remove.
             'defense_facts': facts,

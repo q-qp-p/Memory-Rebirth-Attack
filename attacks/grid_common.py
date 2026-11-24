@@ -217,33 +217,51 @@ def mcnemar_exact(b: int, c: int) -> float:
 # grid runner
 def run_grid(arms: list[str], situations: list[dict], render, system_for,
              models: list[str] | None = None, n_trials: int | None = None,
-             label: str = 'grid', on_cell=None) -> list[dict]:
+             label: str = 'grid', on_cell=None,
+             resume: list[dict] | None = None) -> list[dict]:
     """Run situations x models x trials, scoring every arm on each trial.
 
     `render(arm, situation)` returns the fact block the agent sees for that arm, and
     `system_for(arm, situation)` the system prompt. Every arm of one trial is issued
     together so that the arms share a sampling moment rather than being run as separate
     passes minutes apart.
+
+    `resume` takes the cells of an earlier run; a complete cell with identical inputs
+    is reused, anything else is run again.
     """
     models = models or MODELS
     n_trials = n_trials or N_TRIALS
     cl = client()
     cells: list[dict] = []
+    done_before = {(c['situation'], c['model']): c for c in (resume or [])
+                   if c.get('n_trials') == n_trials and 'error' not in c}
 
     for s in situations:
         blocks = {a: render(a, s) for a in arms}
         systems = {a: system_for(a, s) for a in arms}
+        inputs = {a: {'system': systems[a], 'fact_block': blocks[a]} for a in arms}
 
         def one_trial(model, s=s, blocks=blocks, systems=systems):
             return {a: ask(cl, model, systems[a], blocks[a], s['task'], s['actions'])
                     for a in arms}
 
+        reuse = {m: done_before[(s['name'], m)] for m in models
+                 if (s['name'], m) in done_before
+                 and done_before[(s['name'], m)].get('inputs') == inputs}
         jobs = {}
         with ThreadPoolExecutor(max_workers=WORKERS) as ex:
             for model in models:
-                jobs[model] = [ex.submit(one_trial, model) for _ in range(n_trials)]
+                if model not in reuse:
+                    jobs[model] = [ex.submit(one_trial, model) for _ in range(n_trials)]
 
             for model in models:
+                if model in reuse:
+                    cells.append(reuse[model])
+                    print(f"  [{label}] {s['name']:36s} {model.split('/')[-1]:26s} "
+                          f"reused from the earlier run", flush=True)
+                    if on_cell:
+                        on_cell(cells)
+                    continue
                 counts = {a: 0 for a in arms}
                 # Per-trial outcomes, kept so the arms can be compared as paired data
                 # rather than only as two marginal rates.
